@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PSZICHO TMK KÉSZENLÉT</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .header h2 {
+            font-size: 18px;
+            font-weight: normal;
+            opacity: 0.9;
+        }
+
+        .status {
+            background: #ecf0f1;
+            padding: 15px 30px;
+            text-align: center;
+            font-size: 14px;
+            color: #7f8c8d;
+        }
+
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: #34495e;
+            color: white;
+            padding: 15px 10px;
+            font-weight: 600;
+            text-align: center;
+            border: 1px solid #2c3e50;
+            font-size: 14px;
+        }
+
+        td {
+            border: 1px solid #bdc3c7;
+            padding: 12px 10px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        td.day-cell {
+            background: #ecf0f1;
+            font-weight: bold;
+            color: #2c3e50;
+            width: 60px;
+        }
+
+        /* X-ES CELLÁK (Bandula és Szabó oszlopok) */
+        td.checkbox-cell {
+            cursor: pointer;
+            user-select: none;
+            font-size: 24px;
+            font-weight: bold;
+            background: #f8f9fa;
+            color: #e74c3c;
+        }
+
+        td.checkbox-cell:hover {
+            background: #fff3cd;
+            transform: scale(1.05);
+        }
+
+        td.checkbox-cell.checked {
+            background: #ffe6e6;
+        }
+
+        /* SZÖVEGDOBOZOS CELLÁK (3 oszlop) */
+        td.text-cell {
+            padding: 0;
+            background: white;
+        }
+
+        input.text-input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            text-align: center;
+            padding: 12px;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+        }
+
+        input.text-input:focus {
+            background: #fff3cd;
+            font-weight: 500;
+        }
+
+        input.text-input:hover {
+            background: #f8f9fa;
+        }
+
+        /* HÉTVÉGÉK */
+        tr.weekend td.day-cell {
+            background: #a8e6cf;
+        }
+
+        tr.weekend td.checkbox-cell {
+            background: #d5f4e6;
+        }
+
+        tr.weekend td.checkbox-cell.checked {
+            background: #c8f7dc;
+        }
+
+        tr.weekend td.text-cell {
+            background: #e8f8f5;
+        }
+
+        tr.weekend input.text-input {
+            background: #e8f8f5;
+        }
+
+        tr.weekend input.text-input:focus {
+            background: #d5f4e6;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 18px;
+            color: #7f8c8d;
+        }
+
+        .footer {
+            background: #ecf0f1;
+            padding: 20px;
+            text-align: center;
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 20px;
+            }
+            
+            th, td {
+                padding: 8px 4px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>PSZICHO ZÁRTOSZTÁLY TMK</h1>
+            <h2>2025. OKTÓBER HAVI KÉSZENLÉTI KÉJELGÉS VEZÉNYLÉSE</h2>
+        </div>
+        
+        <div id="status" class="status">Kapcsolódás a szerverhez...</div>
+        
+        <div id="tableContainer" class="loading">
+            Táblázat betöltése...
+        </div>
+
+        <div class="footer">
+            <strong>Bandula/Szabó oszlopok:</strong> kattints X-hez | <strong>Telefonszám és Behívás:</strong> írj be szöveget
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getDatabase, ref, set, onValue } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+
+        // Firebase konfiguráció - IDE KELL MAJD A TE FIREBASE ADATAID!
+        const firebaseConfig = {
+            apiKey: "AIzaSyBV2TpoHuAML4_lppQS4bqDQ9Q4VtVlf2g",
+            authDomain: "tmk-keszenlet.firebaseapp.com",
+            databaseURL: "https://tmk-keszenlet-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "tmk-keszenlet",
+            storageBucket: "tmk-keszenlet.firebasestorage.app",
+            messagingSenderId: "783145352835",
+            appId: "1:783145352835:web:3f9c7d3f0a35e91cb5e5b6"
+        };
+
+        // Firebase inicializálás
+        let app, database;
+        
+        try {
+            app = initializeApp(firebaseConfig);
+            database = getDatabase(app);
+            updateStatus('connected', 'Jó munkát!');
+        } catch (error) {
+            updateStatus('error', 'Hiba: Még nincs beállítva a Firebase konfiguráció!');
+            console.error('Firebase hiba:', error);
+        }
+
+        // Hétvégék 2025 októberben
+        const weekends = [4, 5, 11, 12, 18, 19, 25, 26];
+
+        // Státusz frissítés
+        function updateStatus(type, message) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = `status ${type}`;
+            statusDiv.textContent = message;
+        }
+
+        // Táblázat generálás
+        function generateTable() {
+            let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th rowspan="2" style="width: 60px;">Nap</th>
+                        </tr>
+                        <tr>
+                            <th>Bandula Bence</th>
+                            <th>Szabó Barnabás</th>
+                            <th>ÖSSZEGYŰJTÖTT TELEFONSZÁMOK</th>
+                            <th>FELHÍVOTT TELEFONSZÁMOK</th>
+                            <th>BEHÍVÁS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            for (let day = 1; day <= 31; day++) {
+                const isWeekend = weekends.includes(day);
+                const rowClass = isWeekend ? 'weekend' : '';
+                
+                html += `<tr class="${rowClass}">`;
+                html += `<td class="day-cell">${day}.</td>`;
+                
+                // X-ES OSZLOPOK (csak Bandula és Szabó)
+                html += `<td class="checkbox-cell" data-day="${day}" data-col="bandula"></td>`;
+                html += `<td class="checkbox-cell" data-day="${day}" data-col="szabo"></td>`;
+                
+                // SZÖVEGDOBOZOS OSZLOPOK (Telefonszámok és Behívás - MIND A 3!)
+                html += `<td class="text-cell"><input type="text" class="text-input" data-day="${day}" data-col="osszegyujtott" placeholder=""></td>`;
+                html += `<td class="text-cell"><input type="text" class="text-input" data-day="${day}" data-col="felhivott" placeholder=""></td>`;
+                html += `<td class="text-cell"><input type="text" class="text-input" data-day="${day}" data-col="behivas" placeholder=""></td>`;
+                
+                html += `</tr>`;
+            }
+
+            html += `</tbody></table>`;
+            document.getElementById('tableContainer').innerHTML = html;
+
+            // Event listener X-ES cellákhoz
+            document.querySelectorAll('.checkbox-cell').forEach(cell => {
+                cell.addEventListener('click', function() {
+                    toggleCheckbox(this);
+                });
+            });
+
+            // Event listener SZÖVEGDOBOZOKHOZ
+            document.querySelectorAll('.text-input').forEach(input => {
+                input.addEventListener('input', function() {
+                    saveTextInput(this);
+                });
+            });
+        }
+
+        // X átváltás (Bandula és Szabó)
+        function toggleCheckbox(cell) {
+            const day = cell.getAttribute('data-day');
+            const col = cell.getAttribute('data-col');
+            const isChecked = cell.classList.contains('checked');
+            
+            const newState = !isChecked;
+            
+            if (database) {
+                const cellRef = ref(database, `days/day${day}/${col}`);
+                set(cellRef, newState);
+            }
+        }
+
+        // Szöveg mentése (3 oszlop)
+        function saveTextInput(input) {
+            const day = input.getAttribute('data-day');
+            const col = input.getAttribute('data-col');
+            const value = input.value;
+            
+            if (database) {
+                const cellRef = ref(database, `days/day${day}/${col}`);
+                set(cellRef, value);
+            }
+        }
+
+        // Valós idejű figyelés
+        function listenToChanges() {
+            if (!database) return;
+
+            for (let day = 1; day <= 31; day++) {
+                const dayRef = ref(database, `days/day${day}`);
+                onValue(dayRef, (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) {
+                        updateCellsForDay(day, data);
+                    }
+                });
+            }
+        }
+
+        // Cellák frissítése
+        function updateCellsForDay(day, data) {
+            // X-ES OSZLOPOK (Bandula és Szabó)
+            ['bandula', 'szabo'].forEach(col => {
+                const cell = document.querySelector(`.checkbox-cell[data-day="${day}"][data-col="${col}"]`);
+                if (cell && data[col] !== undefined) {
+                    const isChecked = data[col] === true;
+                    cell.classList.toggle('checked', isChecked);
+                    cell.textContent = isChecked ? 'X' : '';
+                }
+            });
+
+            // SZÖVEGDOBOZOK (3 oszlop)
+            ['osszegyujtott', 'felhivott', 'behivas'].forEach(col => {
+                const input = document.querySelector(`input[data-day="${day}"][data-col="${col}"]`);
+                if (input && data[col] !== undefined && document.activeElement !== input) {
+                    input.value = data[col];
+                }
+            });
+        }
+
+        // Inicializálás
+        generateTable();
+        listenToChanges();
+    </script>
+</body>
+</html>
